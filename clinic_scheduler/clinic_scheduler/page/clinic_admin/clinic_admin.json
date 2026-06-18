@@ -1,0 +1,9 @@
+{
+  "doctype": "Page",
+  "module": "Clinic Scheduler",
+  "name": "clinic_admin",
+  "page_name": "clinic_admin",
+  "standard": "Yes",
+  "title": "Clinic Admin",
+  "roles": []
+}

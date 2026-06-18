@@ -1,0 +1,9 @@
+{
+  "doctype": "Page",
+  "module": "clinic_scheduler",
+  "name": "clinic_portal",
+  "page_name": "clinic_portal",
+  "standard": "Yes",
+  "title": "Clinic Portal",
+  "roles": []
+}

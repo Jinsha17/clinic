@@ -1,0 +1,742 @@
+{% extends "templates/base.html" %}
+
+{% block title %}Clinic - Patient Portal{% endblock %}
+
+{% block banner %}{% endblock %}
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block head_include %}
+{% raw %}
+<script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        primary: { 50:'#f0fdf4',100:'#dcfce7',200:'#bbf7d0',300:'#86efac',400:'#4ade80',500:'#22c55e',600:'#16a34a',700:'#15803d',800:'#166534',900:'#14532d' },
+        brand: { light:'#f0fdf4', mid:'#16a34a', dark:'#14532d' }
+      }
+    }
+  }
+}
+</script>
+<style>
+body{margin:0;font-family:'Segoe UI',sans-serif;background:#f0fdf4 !important;}
+.slide-enter{animation:slideIn 0.2s ease}
+@keyframes slideIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+{% endraw %}
+{% endblock %}
+
+{% block content %}
+{% raw %}
+<div id="app"></div>
+{% endraw %}
+{% endblock %}
+
+{% block script %}
+{% raw %}
+<script>
+console.log("Patient App script loaded");
+const initApp = () => {
+  console.log("Patient App initApp running");
+  const { createApp, ref, computed, onMounted } = Vue;
+
+  function api(method, args = {}) {
+    return new Promise((resolve, reject) => {
+      frappe.call({
+        method: `clinic_scheduler.api.${method}`,
+        args,
+        callback: r => resolve(r.message),
+        error: e => reject(e),
+      });
+    });
+  }
+
+  const app = createApp({
+    template:`
+    <div class="min-h-screen bg-primary-50">
+
+      <!-- GUEST MODE: SIGN IN / SIGN UP -->
+      <div v-if="!user" class="min-h-screen flex items-center justify-center p-4">
+        <div class="w-full max-w-lg">
+          <div class="text-center mb-8">
+            <div class="w-16 h-16 bg-primary-700 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-md">
+              <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+              </svg>
+            </div>
+            <h1 class="text-3xl font-extrabold text-primary-900">Patient Portal</h1>
+            <p class="text-primary-700 text-sm mt-1">Book slots and manage billing transactions ledger</p>
+          </div>
+
+          <div class="bg-white rounded-3xl shadow-xl border border-primary-100 overflow-hidden">
+            <!-- Tabs -->
+            <div class="flex border-b border-primary-50 bg-gray-50/50">
+              <button @click="authMode = 'login'" 
+                class="flex-1 py-4 text-sm font-semibold transition-all border-b-2 text-center"
+                :class="authMode === 'login' ? 'border-primary-600 text-primary-800 bg-white' : 'border-transparent text-gray-400 hover:text-gray-600'">
+                Sign In
+              </button>
+              <button @click="authMode = 'signup'" 
+                class="flex-1 py-4 text-sm font-semibold transition-all border-b-2 text-center"
+                :class="authMode === 'signup' ? 'border-primary-600 text-primary-800 bg-white' : 'border-transparent text-gray-400 hover:text-gray-600'">
+                Register Account
+              </button>
+            </div>
+
+            <div class="p-8">
+              <div v-if="loginErr" class="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl p-3.5 mb-5 font-medium flex items-center gap-2">
+                <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                {{loginErr}}
+              </div>
+              <div v-if="successMsg" class="bg-green-50 border border-green-200 text-green-700 text-sm rounded-xl p-3.5 mb-5 font-medium flex items-center gap-2">
+                <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                {{successMsg}}
+              </div>
+
+              <!-- Sign In Form -->
+              <div v-if="authMode === 'login'">
+                <div class="space-y-4">
+                  <div>
+                    <label class="block text-xs font-bold text-gray-600 uppercase mb-1.5">Email Address</label>
+                    <input v-model="email" type="email" placeholder="your@email.com" 
+                      class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary-400 text-sm bg-gray-50/50" @keyup.enter="login">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-gray-600 uppercase mb-1.5">Password</label>
+                    <input v-model="pass" type="password" placeholder="********" 
+                      class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary-400 text-sm bg-gray-50/50" @keyup.enter="login">
+                  </div>
+                  <button @click="login" :disabled="loading" 
+                    class="w-full bg-primary-700 hover:bg-primary-800 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition-all text-sm mt-2 shadow-sm">
+                    {{loading ? 'Signing in...' : 'Sign In'}}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Sign Up Form -->
+              <div v-else>
+                <div class="space-y-4">
+                  <div class="grid grid-cols-2 gap-3">
+                    <div>
+                      <label class="block text-xs font-bold text-gray-600 uppercase mb-1.5">Full Name</label>
+                      <input v-model="signupForm.full_name" type="text" placeholder="John Doe" 
+                        class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary-400 text-sm bg-gray-50/50">
+                    </div>
+                    <div>
+                      <label class="block text-xs font-bold text-gray-600 uppercase mb-1.5">Age</label>
+                      <input v-model="signupForm.age" type="number" placeholder="25" 
+                        class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary-400 text-sm bg-gray-50/50">
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-3">
+                    <div>
+                      <label class="block text-xs font-bold text-gray-600 uppercase mb-1.5">Gender</label>
+                      <select v-model="signupForm.gender" 
+                        class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary-400 text-sm bg-white">
+                        <option value="">Select...</option>
+                        <option>Male</option>
+                        <option>Female</option>
+                        <option>Other</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-xs font-bold text-gray-600 uppercase mb-1.5">Phone Number</label>
+                      <input v-model="signupForm.phone" type="text" placeholder="9876543210" 
+                        class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary-400 text-sm bg-gray-50/50">
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-gray-600 uppercase mb-1.5">Email Address</label>
+                    <input v-model="signupForm.email" type="email" placeholder="patient@email.com" 
+                      class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary-400 text-sm bg-gray-50/50">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-gray-600 uppercase mb-1.5">Password</label>
+                    <input v-model="signupForm.password" type="password" placeholder="********" 
+                      class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary-400 text-sm bg-gray-50/50">
+                  </div>
+                  <button @click="register" :disabled="loading" 
+                    class="w-full bg-primary-700 hover:bg-primary-800 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition-all text-sm mt-2 shadow-sm">
+                    {{loading ? 'Creating account...' : 'Complete Registration'}}
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          </div>
+          <p class="text-center text-sm text-primary-700 mt-6 font-medium">Doctor? <a href="/doctor-app" class="font-bold underline text-primary-800 hover:text-primary-950">Go to Doctor Portal</a></p>
+        </div>
+      </div>
+
+      <!-- AUTHENTICATED MODE: PATIENT DASHBOARD -->
+      <div v-else class="flex flex-col md:flex-row h-screen overflow-hidden">
+
+        <!-- Mobile Header -->
+        <header class="flex items-center justify-between px-5 py-4 bg-primary-800 border-b border-primary-700 md:hidden flex-shrink-0 w-full text-white">
+          <div class="flex items-center gap-3">
+            <div class="w-8 h-8 bg-primary-500 rounded-lg flex items-center justify-center">
+              <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+            </div>
+            <span class="font-bold text-sm">Clinic Scheduler</span>
+          </div>
+          <button @click="mobileSidebarOpen = !mobileSidebarOpen" class="p-2 text-primary-200 hover:text-white focus:outline-none" aria-label="Toggle Menu">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+        </header>
+
+        <!-- Sidebar Overlay for mobile -->
+        <div v-if="mobileSidebarOpen" class="fixed inset-0 bg-black/60 z-30 md:hidden" @click="mobileSidebarOpen = false"></div>
+
+        <!-- Sidebar -->
+        <aside class="fixed inset-y-0 left-0 z-40 w-64 bg-primary-800 flex flex-col flex-shrink-0 transition-transform duration-200 ease-in-out md:translate-x-0 md:static md:h-auto"
+          :class="mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'">
+          <div class="p-5 border-b border-primary-700 hidden md:block">
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 bg-primary-500 rounded-lg flex items-center justify-center">
+                <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+              </div>
+              <span class="text-white font-bold text-sm">Clinic Scheduler</span>
+            </div>
+          </div>
+          <!-- Mobile Sidebar Header with close button -->
+          <div class="p-5 border-b border-primary-700 flex items-center justify-between md:hidden">
+            <div class="flex items-center gap-3 text-white">
+              <div class="w-8 h-8 bg-primary-500 rounded-lg flex items-center justify-center">
+                <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+              </div>
+              <span class="font-bold text-sm">Menu</span>
+            </div>
+            <button @click="mobileSidebarOpen = false" class="text-primary-200 hover:text-white" aria-label="Close Menu">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <div class="p-4 border-b border-primary-700">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-full bg-primary-500 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
+                {{initials(user.patient_name)}}
+              </div>
+              <div class="min-w-0">
+                <p class="text-white text-sm font-medium truncate">{{user.patient_name}}</p>
+                <p class="text-primary-300 text-xs">Patient</p>
+              </div>
+            </div>
+          </div>
+          <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
+            <button v-for="t in tabs" :key="t.key" @click="tab=t.key; mobileSidebarOpen=false"
+              class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left"
+              :class="tab===t.key ? 'bg-primary-600 text-white' : 'text-primary-200 hover:bg-primary-700 hover:text-white'">
+              <span class="text-lg">{{t.icon}}</span>{{t.label}}
+            </button>
+          </nav>
+          <div class="p-3 border-t border-primary-700">
+            <button @click="logout(); mobileSidebarOpen=false" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-primary-300 hover:bg-primary-700 hover:text-white transition-colors">
+              <span class="text-lg">Sign out</span>
+            </button>
+          </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 overflow-y-auto bg-primary-50">
+
+          <div v-if="loading && appointments.length === 0" class="flex items-center justify-center h-full">
+            <div class="text-center">
+              <p class="text-sm text-gray-500">Loading...</p>
+            </div>
+          </div>
+
+          <div v-else-if="tab==='home'" class="p-6 slide-enter">
+            <h2 class="text-xl font-bold text-gray-800 mb-1">Good day, {{user.patient_name.split(' ')[0]}}</h2>
+            <p class="text-gray-500 text-sm mb-6">Here's your health summary</p>
+            <div class="grid grid-cols-3 gap-4 mb-6">
+            <div @click="homeFilter = 'Scheduled'" :class="homeFilter === 'Scheduled' ? 'ring-2 ring-primary-500 bg-primary-100/30' : ''" class="bg-white rounded-2xl p-5 border border-primary-100 text-center cursor-pointer transition-all hover:shadow-md">
+              <div class="text-3xl font-bold text-primary-600">{{appointments.filter(a=>a.status==='Scheduled').length}}</div>
+              <div class="text-xs text-gray-500 mt-1 font-semibold">Upcoming</div>
+            </div>
+            <div @click="homeFilter = 'Completed'" :class="homeFilter === 'Completed' ? 'ring-2 ring-primary-500 bg-green-50/50' : ''" class="bg-white rounded-2xl p-5 border border-primary-100 text-center cursor-pointer transition-all hover:shadow-md">
+              <div class="text-3xl font-bold text-green-600">{{appointments.filter(a=>a.status==='Completed').length}}</div>
+              <div class="text-xs text-gray-500 mt-1 font-semibold">Completed</div>
+            </div>
+            <div @click="homeFilter = 'Cancelled'" :class="homeFilter === 'Cancelled' ? 'ring-2 ring-primary-500 bg-red-50/50' : ''" class="bg-white rounded-2xl p-5 border border-primary-100 text-center cursor-pointer transition-all hover:shadow-md">
+              <div class="text-3xl font-bold text-red-500">{{appointments.filter(a=>a.status==='Cancelled').length}}</div>
+              <div class="text-xs text-gray-500 mt-1 font-semibold">Cancelled</div>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl border border-primary-100 overflow-hidden shadow-sm">
+            <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+              <h3 class="font-bold text-gray-800 text-sm">
+                {{ homeFilter === 'Scheduled' ? 'Upcoming appointments' : homeFilter === 'Completed' ? 'Completed appointments' : 'Cancelled appointments' }}
+              </h3>
+              <button v-if="homeFilter === 'Scheduled'" @click="tab='book'" class="text-xs text-primary-600 font-bold hover:underline">+ Book new</button>
+            </div>
+            <div v-if="appointments.filter(a=>a.status===homeFilter).length===0"
+              class="p-8 text-center text-gray-400 text-sm">
+              No {{ homeFilter.toLowerCase() }} appointments.
+              <button v-if="homeFilter === 'Scheduled'" @click="tab='book'" class="text-primary-600 underline font-semibold">Book one now</button>
+            </div>
+            <div v-for="a in appointments.filter(a=>a.status===homeFilter)" :key="a.name"
+              class="px-5 py-4 border-b border-gray-50 last:border-0 flex items-center justify-between hover:bg-gray-50/30 transition-colors">
+              <div>
+                <p class="text-sm font-semibold text-gray-800">{{a.doctor_name}}</p>
+                <p class="text-xs text-gray-500">{{a.specialization}}</p>
+                <p class="text-xs text-primary-700 mt-0.5 font-medium">Date & Time: {{a.appointment_date}}</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <span :class="statusClass(a.status)" class="text-xs px-3 py-1 rounded-full font-bold shadow-sm">{{a.status}}</span>
+                <button v-if="a.status==='Scheduled'" @click="cancelAppt(a.name)" class="text-xs bg-red-50 text-red-600 hover:bg-red-100 px-3 py-1 rounded-full font-bold transition-colors">Cancel</button>
+              </div>
+            </div>
+          </div>
+          </div>
+
+          <div v-else-if="tab==='book'" class="p-6 slide-enter max-w-lg">
+            <h2 class="text-xl font-bold text-gray-800 mb-1">Book appointment</h2>
+            <p class="text-gray-500 text-sm mb-6">Choose a doctor and pick a date</p>
+            <div v-if="bookMsg" :class="bookMsg.ok ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'"
+              class="rounded-xl p-3 text-sm mb-4">{{bookMsg.text}}</div>
+            <div class="bg-white rounded-2xl border border-primary-100 p-5 space-y-4">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1.5">Select doctor</label>
+                <select v-model="bDoc" @change="fetchSlots" class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary-400 text-sm bg-white">
+                  <option value="">Choose a doctor...</option>
+                  <option v-for="d in doctors" :key="d.name" :value="d.name">{{d.doctor_name}} - {{d.specialization}}</option>
+                </select>
+              </div>
+              <div v-if="selectedDoctor" class="flex flex-wrap gap-2 items-center">
+                <span v-for="day in selectedDoctor.available_days.split(',')" :key="day"
+                  class="text-xs bg-primary-50 text-primary-700 border border-primary-200 px-3 py-1 rounded-full">{{day.trim()}}</span>
+                <span class="text-xs text-gray-400">Available days</span>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1.5">Preferred date</label>
+                <input v-model="bDate" type="date" :min="today" @change="fetchSlots"
+                  class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary-400 text-sm">
+              </div>
+              <div v-if="slots.length > 0">
+                <label class="block text-sm font-medium text-gray-700 mb-1.5">Available Time Slots</label>
+                <div class="grid grid-cols-2 gap-2">
+                  <button v-for="s in slots" :key="s.name" type="button" @click="bSlot = s.name"
+                    class="py-2 px-3 text-xs rounded-xl border transition-all text-center font-medium focus:outline-none"
+                    :class="bSlot === s.name ? 'bg-primary-600 border-primary-600 text-white shadow-sm' : 'bg-white border-gray-200 text-gray-700 hover:border-primary-300'">
+                    {{s.start_time}} - {{s.end_time}}
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1.5">Reason for visit</label>
+                <textarea v-model="bReason" rows="3" placeholder="Describe your concern briefly..."
+                  class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary-400 text-sm resize-none"></textarea>
+              </div>
+              <button @click="bookNow" :disabled="bookLoading"
+                class="w-full bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white font-semibold py-2.5 rounded-xl transition-colors text-sm flex items-center justify-center gap-2">
+                {{bookLoading ? 'Booking...' : 'Confirm booking'}}
+              </button>
+            </div>
+          </div>
+
+          <div v-else-if="tab==='appointments'" class="p-6 slide-enter">
+            <h2 class="text-xl font-bold text-gray-800 mb-1">My appointments</h2>
+            <p class="text-gray-500 text-sm mb-6">All your visits in one place</p>
+            <div class="bg-white rounded-2xl border border-primary-100 overflow-hidden">
+              <div v-if="appointments.length===0" class="p-8 text-center text-gray-400 text-sm">No appointments yet.</div>
+              <div v-for="a in appointments" :key="a.name"
+                class="px-5 py-4 border-b border-gray-50 last:border-0 flex items-center justify-between">
+                <div class="flex items-center gap-4">
+                  <div class="w-10 h-10 rounded-full bg-primary-100 flex items-center justify-center text-xs font-bold text-primary-700 flex-shrink-0">
+                    {{initials(a.doctor_name)}}
+                  </div>
+                  <div>
+                    <p class="text-sm font-semibold text-gray-800">{{a.doctor_name}}</p>
+                    <p class="text-xs text-gray-500">{{a.specialization}} - {{a.appointment_date}}</p>
+                    <p class="text-xs text-gray-400 mt-0.5">{{a.reason}}</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 flex-shrink-0">
+                  <span :class="statusClass(a.status)" class="text-xs px-3 py-1 rounded-full font-medium">{{a.status}}</span>
+                  <button v-if="a.status==='Scheduled'" @click="cancelAppt(a.name)"
+                    class="text-xs bg-red-50 text-red-600 hover:bg-red-100 px-3 py-1 rounded-full font-medium transition-colors">Cancel</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div v-else-if="tab==='doctors'" class="p-6 slide-enter">
+            <h2 class="text-xl font-bold text-gray-800 mb-1">Our doctors</h2>
+            <p class="text-gray-500 text-sm mb-6">Find the right specialist for you</p>
+            <div class="grid grid-cols-1 gap-4">
+              <div v-for="d in doctors" :key="d.name" class="bg-white rounded-2xl border border-primary-100 p-5 flex items-center justify-between">
+                <div class="flex items-center gap-4">
+                  <div class="w-12 h-12 rounded-2xl bg-primary-100 flex items-center justify-center font-bold text-sm text-primary-700 flex-shrink-0">
+                    {{initials(d.doctor_name)}}
+                  </div>
+                  <div>
+                    <p class="font-semibold text-gray-800">{{d.doctor_name}}</p>
+                    <p class="text-sm text-gray-500">{{d.specialization}}</p>
+                    <div class="flex gap-1.5 mt-2 flex-wrap">
+                      <span v-for="day in (d.available_days||'').split(',')" :key="day"
+                        class="text-xs bg-primary-50 text-primary-700 border border-primary-200 px-2 py-0.5 rounded-full">{{day.trim()}}</span>
+                    </div>
+                  </div>
+                </div>
+                <button @click="bDoc=d.name;tab='book'"
+                  class="text-sm bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-xl transition-colors font-medium flex-shrink-0">Book</button>
+              </div>
+            </div>
+          </div>
+
+          <div v-else-if="tab==='profile'" class="p-6 slide-enter max-w-lg">
+            <h2 class="text-xl font-bold text-gray-800 mb-1">My profile</h2>
+            <p class="text-gray-500 text-sm mb-6">Your account details</p>
+            <div v-if="profileMsg" :class="profileMsg.ok ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'"
+              class="rounded-xl p-3 text-sm mb-4">{{profileMsg.text}}</div>
+            <div class="bg-white rounded-2xl border border-primary-100 overflow-hidden">
+              <div class="p-5 flex items-center gap-4 border-b border-gray-100">
+            <div class="relative group cursor-pointer" @click="triggerPatientPhotoUpload">
+              <img v-if="user.profile_image" :src="user.profile_image" class="w-16 h-16 rounded-2xl object-cover border-2 border-primary-200 shadow-sm" />
+              <div v-else class="w-16 h-16 rounded-2xl bg-primary-100 flex items-center justify-center text-xl font-bold text-primary-700">
+                {{initials(user.patient_name)}}
+              </div>
+              <div class="absolute inset-0 bg-black/40 rounded-2xl flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              </div>
+            </div>
+            <input type="file" ref="patientPhotoInput" class="hidden" accept="image/*" @change="uploadPatientPhoto">
+            <div>
+              <p class="font-bold text-gray-800 text-lg">{{user.patient_name}}</p>
+              <p class="text-sm text-gray-500">Patient account</p>
+            </div>
+          </div>
+              <div v-if="!editingProfile" class="p-5 space-y-4">
+                <div class="flex justify-between text-sm"><span class="text-gray-500">Email</span><span class="font-medium text-gray-800">{{user.email}}</span></div>
+                <div class="flex justify-between text-sm"><span class="text-gray-500">Age</span><span class="font-medium text-gray-800">{{user.age}} years</span></div>
+                <div class="flex justify-between text-sm"><span class="text-gray-500">Gender</span><span class="font-medium text-gray-800">{{user.gender}}</span></div>
+                <div class="flex justify-between text-sm"><span class="text-gray-500">Phone</span><span class="font-medium text-gray-800">{{user.phone}}</span></div>
+                <button @click="startEditProfile" class="mt-2 w-full border border-primary-600 text-primary-700 hover:bg-primary-50 font-semibold py-2 rounded-xl transition-colors text-sm">Edit details</button>
+              </div>
+              <div v-else class="p-5 space-y-3">
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1">Full name</label>
+                  <input v-model="editProfileForm.patient_name" class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400" placeholder="Your name">
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1">Phone</label>
+                  <input v-model="editProfileForm.phone" class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400" placeholder="Phone number">
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1">Age</label>
+                  <input v-model="editProfileForm.age" type="number" class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400" placeholder="Age">
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1">Gender</label>
+                  <select v-model="editProfileForm.gender" class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400">
+                    <option value="">Select...</option><option>Male</option><option>Female</option><option>Other</option>
+                  </select>
+                </div>
+                <div class="flex gap-2 pt-1">
+                  <button @click="saveProfile" :disabled="profileLoading" class="flex-1 bg-primary-700 hover:bg-primary-800 disabled:opacity-60 text-white font-semibold py-2 rounded-xl transition-colors text-sm">
+                    {{profileLoading ? 'Saving...' : 'Save changes'}}
+                  </button>
+                  <button @click="editingProfile=false" class="flex-1 border border-gray-200 text-gray-600 hover:bg-gray-50 font-semibold py-2 rounded-xl transition-colors text-sm">Cancel</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </main>
+      </div>
+    </div>`,
+    setup() {
+      const user         = ref(null);
+      const tab          = ref('home');
+      const mobileSidebarOpen = ref(false);
+      const authMode     = ref('login'); // 'login' or 'signup'
+      const email        = ref('');
+      const pass         = ref('');
+      const loginErr     = ref('');
+      const successMsg   = ref('');
+      const loading      = ref(false);
+      const bookLoading  = ref(false);
+      const doctors      = ref([]);
+      const appointments = ref([]);
+      const slots        = ref([]);
+      const bDoc         = ref('');
+      const bDate        = ref('');
+      const bSlot        = ref('');
+      const bReason      = ref('');
+      const bookMsg      = ref(null);
+      const today        = new Date().toISOString().split('T')[0];
+      const homeFilter   = ref('Scheduled');
+      const patientPhotoInput = ref(null);
+
+      const signupForm = ref({ full_name: '', age: '', gender: '', email: '', phone: '', password: '' });
+      const editingProfile = ref(false);
+      const editProfileForm = ref({ patient_name: '', phone: '', age: '', gender: '' });
+      const profileMsg = ref(null);
+      const profileLoading = ref(false);
+
+      const tabs = [
+        {key:'home',       icon:'🏠', label:'Home'},
+        {key:'book',       icon:'📅', label:'Book appointment'},
+        {key:'appointments',icon:'💼',label:'My appointments'},
+        {key:'doctors',    icon:'🩺', label:'Doctors'},
+        {key:'profile',    icon:'👤', label:'My profile'},
+      ];
+
+      const selectedDoctor = computed(() =>
+        doctors.value.find(d => d.name === bDoc.value) || null
+      );
+
+      function initials(name = '') {
+        return name.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+      }
+
+      function statusClass(s) {
+        if (s === 'Completed') return 'bg-green-50 text-green-700';
+        if (s === 'Cancelled') return 'bg-red-50 text-red-700';
+        return 'bg-blue-50 text-blue-700';
+      }
+
+      async function login() {
+        loginErr.value = '';
+        successMsg.value = '';
+        if (!email.value || !pass.value) { loginErr.value = 'Please enter email and password.'; return; }
+        loading.value = true;
+        try {
+          const patient = await api('login_patient', { email: email.value, password: pass.value });
+          user.value = patient;
+          loginErr.value = '';
+          await loadData();
+        } catch(e) {
+          loginErr.value = 'Invalid email or password.';
+        } finally {
+          loading.value = false;
+        }
+      }
+
+      async function register() {
+        loginErr.value = '';
+        successMsg.value = '';
+        const f = signupForm.value;
+        if (!f.full_name || !f.age || !f.gender || !f.email || !f.password) {
+          loginErr.value = 'Please fill in all mandatory fields.';
+          return;
+        }
+        loading.value = true;
+        try {
+          const res = await api('register_patient_self', {
+            email: f.email,
+            password: f.password,
+            full_name: f.full_name,
+            age: f.age,
+            gender: f.gender,
+            phone: f.phone
+          });
+          successMsg.value = 'Account created successfully!';
+          // Automatically retrieve the patient details using the same endpoint
+          const patient = await api('login_patient', { email: f.email, password: f.password });
+          user.value = patient;
+          setTimeout(async () => {
+            successMsg.value = '';
+            await loadData();
+          }, 1000);
+        } catch(e) {
+          loginErr.value = e.message || 'Registration failed. Try a different email.';
+        } finally {
+          loading.value = false;
+        }
+      }
+
+      async function logout() {
+        await api('logout_user');
+        user.value = null;
+        tab.value = 'home';
+        appointments.value = [];
+      }
+
+      async function loadData() {
+        loading.value = true;
+        try {
+          const [docs, appts] = await Promise.all([
+            api('get_all_doctors'),
+            api('get_appointments_for_patient', { patient_id: user.value.name }),
+          ]);
+          doctors.value = docs;
+          appointments.value = appts;
+        } finally {
+          loading.value = false;
+        }
+      }
+
+      async function fetchSlots() {
+        bSlot.value = '';
+        if (!bDoc.value || !bDate.value) {
+          slots.value = [];
+          return;
+        }
+        try {
+          slots.value = await api('get_available_slots', { doctor_id: bDoc.value, date: bDate.value });
+        } catch(e) {
+          slots.value = [];
+        }
+      }
+
+      async function bookNow() {
+        if (!bDoc.value || !bDate.value || !bReason.value) {
+          bookMsg.value = { ok: false, text: 'Please fill in all fields.' };
+          return;
+        }
+        if (slots.value.length > 0 && !bSlot.value) {
+          bookMsg.value = { ok: false, text: 'Please select a time slot.' };
+          return;
+        }
+        bookLoading.value = true;
+        try {
+          await api('book_appointment', {
+            patient_id:   user.value.name,
+            patient_name: user.value.patient_name,
+            doctor_id:    bDoc.value,
+            appointment_date: bDate.value,
+            reason: bReason.value,
+            time_slot: bSlot.value,
+          });
+          bookMsg.value = { ok: true, text: 'Appointment booked successfully!' };
+          bDoc.value = ''; bDate.value = ''; bSlot.value = ''; bReason.value = ''; slots.value = [];
+          
+          // snappier confirmation (background load)
+          loadData();
+          
+          setTimeout(() => { bookMsg.value = null; tab.value = 'appointments'; }, 1000);
+        } catch(e) {
+          bookMsg.value = { ok: false, text: e.message || 'Booking failed. Please try again.' };
+        } finally {
+          bookLoading.value = false;
+        }
+      }
+
+      async function cancelAppt(id) {
+        if (!confirm('Cancel this appointment?')) return;
+        try {
+          await api('cancel_appointment', { appointment_id: id });
+          await loadData();
+        } catch(e) {
+          alert(e.message || 'Could not cancel appointment.');
+        }
+      }
+
+      function triggerPatientPhotoUpload() {
+        patientPhotoInput.value.click();
+      }
+
+      async function uploadPatientPhoto(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('doctype', 'Patient');
+        formData.append('docname', user.value.name);
+        formData.append('fieldname', 'profile_image');
+
+        loading.value = true;
+        try {
+          const response = await fetch('/api/method/upload_file', {
+            method: 'POST',
+            headers: {
+              'X-Frappe-CSRF-Token': frappe.csrf_token
+            },
+            body: formData
+          });
+          const data = await response.json();
+          if (data.message && data.message.file_url) {
+            const updated = await api('update_patient_profile', {
+              patient_id: user.value.name,
+              profile_image: data.message.file_url
+            });
+            user.value = updated;
+            alert('Profile picture updated successfully!');
+          } else {
+            throw new Error('Upload failed');
+          }
+        } catch(err) {
+          alert(err.message || 'Could not upload profile picture.');
+        } finally {
+          loading.value = false;
+        }
+      }
+
+      function startEditProfile() {
+        editProfileForm.value = {
+          patient_name: user.value.patient_name || '',
+          phone: user.value.phone || '',
+          age: user.value.age || '',
+          gender: user.value.gender || '',
+        };
+        profileMsg.value = null;
+        editingProfile.value = true;
+      }
+
+      async function saveProfile() {
+        profileLoading.value = true;
+        try {
+          const result = await api('update_patient_profile', {
+            patient_id: user.value.name,
+            patient_name: editProfileForm.value.patient_name,
+            phone: editProfileForm.value.phone,
+            age: editProfileForm.value.age,
+            gender: editProfileForm.value.gender,
+          });
+          user.value = { ...user.value, ...editProfileForm.value };
+          profileMsg.value = { ok: true, text: 'Profile updated successfully!' };
+          editingProfile.value = false;
+          setTimeout(() => { profileMsg.value = null; }, 3000);
+        } catch(e) {
+          profileMsg.value = { ok: false, text: e.message || 'Could not update profile.' };
+        } finally {
+          profileLoading.value = false;
+        }
+      }
+
+      // Check current login status on load
+      onMounted(async () => {
+        try {
+          const who = await api('whoami');
+          if (who && who.role === 'patient' && who.info) {
+            user.value = who.info;
+            await loadData();
+          }
+        } catch(e) {}
+      });
+
+      return {
+        user, tab, authMode, email, pass, signupForm, loginErr, successMsg, loading, bookLoading,
+        doctors, appointments, slots, bDoc, bDate, bSlot, bReason, bookMsg, today,
+        tabs, selectedDoctor, homeFilter, patientPhotoInput, triggerPatientPhotoUpload, uploadPatientPhoto, mobileSidebarOpen,
+        editingProfile, editProfileForm, profileMsg, profileLoading,
+        initials, statusClass, login, register, logout, bookNow, cancelAppt, fetchSlots,
+        startEditProfile, saveProfile,
+      };
+    }
+  });
+  console.log("Patient App Vue mounting...");
+  app.mount('#app');
+  console.log("Patient App Vue mounted!");
+};
+
+console.log("Patient App checking readyState:", document.readyState);
+if (document.readyState !== 'loading') {
+  console.log("Patient App state is not loading, running initApp");
+  initApp();
+} else {
+  console.log("Patient App state is loading, adding DOMContentLoaded listener");
+  document.addEventListener('DOMContentLoaded', () => {
+    console.log("Patient App DOMContentLoaded fired");
+    initApp();
+  });
+}
+</script>
+{% endraw %}
+{% endblock %}
